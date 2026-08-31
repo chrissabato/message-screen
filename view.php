@@ -1,11 +1,20 @@
-<?php header('Content-Type: text/html; charset=utf-8'); ?>
+<?php
+header('Content-Type: text/html; charset=utf-8');
+
+$screen = strtolower(trim(isset($_GET['screen']) ? (string) $_GET['screen'] : 'main'));
+if ($screen === '' || !preg_match('/^[a-z0-9][a-z0-9_-]{0,63}$/', $screen)) {
+    $screen = 'main';
+}
+$screenJson  = json_encode($screen);
+$titleSuffix = $screen === 'main' ? '' : ' — ' . $screen;
+?>
 <!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
-<title>Message Screen</title>
+<title>Message Screen<?php echo htmlspecialchars($titleSuffix, ENT_QUOTES, 'UTF-8'); ?></title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&display=swap">
@@ -76,10 +85,33 @@
         animation: pulse 2.4s ease-in-out infinite;
     }
 
-    #fs {
+    .controls-group {
         position: fixed;
         top: 14px;
         right: 14px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        opacity: 0;
+        transition: opacity 200ms ease;
+    }
+    body.controls .controls-group { opacity: 1; }
+
+    #screenTag {
+        font-family: "Archivo", "Helvetica Neue", Arial, sans-serif;
+        font-size: 12px;
+        font-weight: 600;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--muted);
+        padding: 6px 10px;
+        border: 1px solid #232a33;
+        border-radius: 8px;
+        background: rgba(20, 24, 30, 0.72);
+        user-select: none;
+    }
+
+    #fs {
         width: 40px;
         height: 40px;
         display: flex;
@@ -90,16 +122,12 @@
         background: rgba(20, 24, 30, 0.72);
         color: var(--muted);
         cursor: pointer;
-        opacity: 0;
-        transition: opacity 200ms ease, color 120ms ease;
     }
     #fs:hover { color: var(--fg); }
     #fs:focus-visible {
         outline: 2px solid var(--accent);
         outline-offset: 2px;
-        opacity: 1;
     }
-    body.controls #fs { opacity: 1; }
 
     @keyframes pulse {
         0%, 100% { opacity: 1; }
@@ -108,6 +136,7 @@
     @media (prefers-reduced-motion: reduce) {
         .msg { transition: none; }
         .idle::before { animation: none; }
+        .controls-group { transition: none; }
     }
 </style>
 </head>
@@ -117,25 +146,38 @@
         <div id="idle" class="idle">Waiting for a message</div>
     </div>
 
-    <button id="fs" type="button" aria-label="Toggle full screen" title="Full screen">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"></path>
-        </svg>
-    </button>
+    <div class="controls-group">
+        <span id="screenTag"></span>
+        <button id="fs" type="button" aria-label="Toggle full screen" title="Full screen">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"></path>
+            </svg>
+        </button>
+    </div>
 
     <script src="fit.js"></script>
     <script>
     (function () {
         "use strict";
 
+        var SCREEN = <?php echo $screenJson; ?>;
+
         var stage = document.getElementById("stage");
         var msgEl = document.getElementById("msg");
         var idleEl = document.getElementById("idle");
+        var tagEl = document.getElementById("screenTag");
         var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+        tagEl.textContent = SCREEN;
 
         var rev = 0;
         var currentText = null;
         var backoff = 1000;
+        var pollInFlight = false;
+
+        var api = function (qs) {
+            return "api.php?screen=" + encodeURIComponent(SCREEN) + (qs ? "&" + qs : "");
+        };
 
         function fit() {
             if (msgEl.textContent) {
@@ -182,8 +224,6 @@
             document.fonts.ready.then(fit);
         }
 
-        var pollInFlight = false;
-
         function scheduleNext(delay) {
             setTimeout(poll, delay);
         }
@@ -196,7 +236,7 @@
             var ctrl = new AbortController();
             var killer = setTimeout(function () { ctrl.abort(); }, 35000);
 
-            fetch("api.php?since=" + rev, { signal: ctrl.signal, cache: "no-store" })
+            fetch(api("since=" + rev), { signal: ctrl.signal, cache: "no-store" })
                 .then(function (r) {
                     if (!r.ok) { throw new Error("http " + r.status); }
                     return r.json();
@@ -228,7 +268,7 @@
         });
 
         // First paint, then start the long-poll loop.
-        fetch("api.php", { cache: "no-store" })
+        fetch(api(""), { cache: "no-store" })
             .then(function (r) { return r.json(); })
             .then(function (d) {
                 rev = d.rev || 0;

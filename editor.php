@@ -22,6 +22,7 @@
         --field: #FCFBF9;
         --good: #2F9E44;
         --warn: #E8B049;
+        --danger: #C0392B;
         --shadow: 0 1px 2px rgba(20, 22, 26, 0.06), 0 8px 24px rgba(20, 22, 26, 0.06);
     }
     @media (prefers-color-scheme: dark) {
@@ -36,6 +37,7 @@
             --field: #0E1216;
             --good: #4CE07A;
             --warn: #E8B049;
+            --danger: #E8705F;
             --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 12px 32px rgba(0, 0, 0, 0.35);
         }
     }
@@ -69,6 +71,51 @@
         font-size: 15px;
         line-height: 1.5;
     }
+
+    .screenbar {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+        margin-bottom: 14px;
+    }
+    .screenbar label {
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.13em;
+        text-transform: uppercase;
+        color: var(--muted);
+    }
+    select {
+        font: inherit;
+        font-size: 15px;
+        font-weight: 600;
+        padding: 8px 12px;
+        border: 1px solid var(--hairline);
+        border-radius: 9px;
+        background: var(--field);
+        color: var(--fg);
+        min-width: 160px;
+    }
+    select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+    .newscreen {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin: -4px 0 16px;
+    }
+    .newscreen input {
+        font: inherit;
+        font-size: 15px;
+        padding: 8px 12px;
+        border: 1px solid var(--hairline);
+        border-radius: 9px;
+        background: var(--field);
+        color: var(--fg);
+    }
+    .newscreen input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
     .status {
         display: flex;
@@ -195,6 +242,53 @@
     .viewerlink a { color: var(--accent); text-decoration: none; font-weight: 600; }
     .viewerlink a:hover { text-decoration: underline; }
 
+    .screens { margin-top: 30px; padding-top: 20px; border-top: 1px solid var(--hairline); }
+    .screens ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+    .screens li {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 10px 12px;
+        border: 1px solid var(--hairline);
+        border-radius: 10px;
+        background: var(--panel);
+        font-size: 14px;
+    }
+    .screens li.active { border-color: var(--accent); }
+    .screens .s-pick {
+        font: inherit;
+        font-weight: 600;
+        background: none;
+        border: none;
+        color: var(--fg);
+        cursor: pointer;
+        padding: 0;
+        flex: none;
+    }
+    .screens li.active .s-pick { color: var(--accent); }
+    .screens .s-text {
+        flex: 1;
+        min-width: 0;
+        color: var(--muted);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .screens .s-text.dim { font-style: italic; opacity: 0.8; }
+    .screens .s-view { color: var(--accent); text-decoration: none; font-weight: 600; flex: none; }
+    .screens .s-view:hover { text-decoration: underline; }
+    .screens .s-del {
+        font: inherit;
+        background: none;
+        border: none;
+        color: var(--muted);
+        cursor: pointer;
+        padding: 2px 4px;
+        flex: none;
+        line-height: 1;
+    }
+    .screens .s-del:hover { color: var(--danger); }
+
     .toast {
         position: fixed;
         left: 50%;
@@ -213,7 +307,7 @@
     .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
     @media (prefers-reduced-motion: reduce) {
-        .btn, .toast { transition: none; }
+        .btn, .toast, .dot { transition: none; }
     }
 </style>
 </head>
@@ -221,14 +315,27 @@
     <main class="wrap">
         <header>
             <h1>Message Screen</h1>
-            <p>Type a message and press Send. It fills the viewer screen for everyone watching.</p>
+            <p>Pick a screen, type a message, and press Send. It fills that screen for everyone watching it.</p>
         </header>
 
-        <div class="status" id="status" data-state="idle">
-            <span class="dot"></span><span id="statusText">Connecting…</span>
+        <div class="screenbar">
+            <label for="screenSel">Screen</label>
+            <select id="screenSel" aria-label="Screen to edit"></select>
+            <button id="newScreenBtn" class="btn btn-quiet btn-sm" type="button">New&hellip;</button>
+        </div>
+        <div class="newscreen" id="newScreenRow" hidden>
+            <input id="newScreenId" type="text" placeholder="screen-name" autocomplete="off"
+                   maxlength="64" pattern="[A-Za-z0-9][A-Za-z0-9_-]{0,63}"
+                   aria-label="New screen name">
+            <button id="createScreenBtn" class="btn btn-quiet btn-sm" type="button">Create &amp; switch</button>
+            <button id="cancelNewBtn" class="btn btn-quiet btn-sm" type="button">Cancel</button>
         </div>
 
-        <textarea id="text" placeholder="Type your message…" aria-label="Message text" autofocus></textarea>
+        <div class="status" id="status" data-state="idle">
+            <span class="dot"></span><span id="statusText">Connecting&hellip;</span>
+        </div>
+
+        <textarea id="text" placeholder="Type your message&hellip;" aria-label="Message text" autofocus></textarea>
         <div class="meta">
             <span id="count">0 characters</span>
             <span id="lastSent"></span>
@@ -240,12 +347,17 @@
         </div>
 
         <section class="onair">
-            <span class="label">On screen now</span>
-            <div class="preview" id="preview"><span class="empty">— nothing on screen —</span></div>
+            <span class="label">On &ldquo;<span id="onairName">main</span>&rdquo; now</span>
+            <div class="preview" id="preview"><span class="empty">&mdash; nothing on screen &mdash;</span></div>
             <div class="viewerlink">
                 <a id="viewerLink" href="view.php" target="_blank" rel="noopener">Open viewer screen &#8599;</a>
                 <button id="copy" class="btn btn-quiet btn-sm" type="button">Copy viewer link</button>
             </div>
+        </section>
+
+        <section class="screens">
+            <span class="label">All screens</span>
+            <ul id="screenList"></ul>
         </section>
     </main>
 
@@ -255,24 +367,58 @@
     (function () {
         "use strict";
 
+        var SCREEN_RE = /^[a-z0-9][a-z0-9_-]{0,63}$/;
+
         var textEl = document.getElementById("text");
         var countEl = document.getElementById("count");
         var lastSentEl = document.getElementById("lastSent");
         var sendBtn = document.getElementById("send");
         var clearBtn = document.getElementById("clear");
         var previewEl = document.getElementById("preview");
+        var onairNameEl = document.getElementById("onairName");
         var statusEl = document.getElementById("status");
         var statusText = document.getElementById("statusText");
         var toastEl = document.getElementById("toast");
         var copyBtn = document.getElementById("copy");
         var viewerLink = document.getElementById("viewerLink");
+        var screenSel = document.getElementById("screenSel");
+        var newScreenBtn = document.getElementById("newScreenBtn");
+        var newScreenRow = document.getElementById("newScreenRow");
+        var newScreenId = document.getElementById("newScreenId");
+        var createScreenBtn = document.getElementById("createScreenBtn");
+        var cancelNewBtn = document.getElementById("cancelNewBtn");
+        var screenListEl = document.getElementById("screenList");
 
-        var viewerUrl = new URL("view.php", window.location.href).href;
-        viewerLink.href = viewerUrl;
+        function cleanId(raw) {
+            var id = String(raw || "").toLowerCase().trim();
+            return SCREEN_RE.test(id) ? id : null;
+        }
 
+        function initialScreen() {
+            var q = new URLSearchParams(window.location.search).get("screen");
+            var fromUrl = cleanId(q);
+            if (fromUrl) { return fromUrl; }
+            try {
+                var stored = cleanId(window.localStorage.getItem("ms.screen"));
+                if (stored) { return stored; }
+            } catch (e) {}
+            return "main";
+        }
+
+        var currentScreen = initialScreen();
         var rev = 0;
         var backoff = 1000;
+        var pollToken = 0;
         var toastTimer = null;
+
+        function api(qs) {
+            return "api.php?screen=" + encodeURIComponent(currentScreen) + (qs ? "&" + qs : "");
+        }
+        function viewerUrlFor(screen) {
+            var u = new URL("view.php", window.location.href);
+            if (screen && screen !== "main") { u.searchParams.set("screen", screen); }
+            return u.href;
+        }
 
         function setStatus(state, text) {
             statusEl.setAttribute("data-state", state);
@@ -283,9 +429,7 @@
             toastEl.textContent = msg;
             toastEl.classList.add("show");
             clearTimeout(toastTimer);
-            toastTimer = setTimeout(function () {
-                toastEl.classList.remove("show");
-            }, 1900);
+            toastTimer = setTimeout(function () { toastEl.classList.remove("show"); }, 1900);
         }
 
         function twoDigit(n) { return (n < 10 ? "0" : "") + n; }
@@ -309,13 +453,92 @@
             }
         }
 
-        function post(body, okMsg) {
+        function reflectScreen() {
+            onairNameEl.textContent = currentScreen;
+            viewerLink.href = viewerUrlFor(currentScreen);
+            var u = new URL(window.location.href);
+            if (currentScreen === "main") { u.searchParams.delete("screen"); }
+            else { u.searchParams.set("screen", currentScreen); }
+            window.history.replaceState(null, "", u.pathname + u.search);
+            try { window.localStorage.setItem("ms.screen", currentScreen); } catch (e) {}
+            if (screenSel.value !== currentScreen) { screenSel.value = currentScreen; }
+        }
+
+        function switchScreen(id) {
+            id = cleanId(id);
+            if (!id || id === currentScreen) { return; }
+            currentScreen = id;
+            rev = 0;
+            backoff = 1000;
+            renderPreview("");
+            lastSentEl.textContent = "";
+            reflectScreen();
+            ensureOption(currentScreen);
+            loadCurrent();
+            refreshList();
+        }
+
+        function ensureOption(id) {
+            for (var i = 0; i < screenSel.options.length; i++) {
+                if (screenSel.options[i].value === id) { return; }
+            }
+            var opt = document.createElement("option");
+            opt.value = id;
+            opt.textContent = id;
+            screenSel.appendChild(opt);
+        }
+
+        function loadCurrent() {
+            fetch(api(""), { cache: "no-store" })
+                .then(function (r) { return r.json(); })
+                .then(function (d) {
+                    if (cleanId(d.screen) !== currentScreen) { return; }
+                    rev = d.rev || 0;
+                    renderPreview(d.text || "");
+                    setStatus("ok", "Connected");
+                })
+                .catch(function () { setStatus("retry", "Reconnecting…"); })
+                .then(function () { startPolling(); });
+        }
+
+        function startPolling() {
+            var myToken = ++pollToken;
+            (function loop() {
+                if (myToken !== pollToken) { return; }
+                var screen = currentScreen;
+                var ctrl = new AbortController();
+                var killer = setTimeout(function () { ctrl.abort(); }, 35000);
+                fetch(api("since=" + rev), { signal: ctrl.signal, cache: "no-store" })
+                    .then(function (r) {
+                        if (!r.ok) { throw new Error("http " + r.status); }
+                        return r.json();
+                    })
+                    .then(function (d) {
+                        clearTimeout(killer);
+                        if (myToken !== pollToken || screen !== currentScreen) { return; }
+                        setStatus("ok", "Connected");
+                        if (typeof d.rev === "number") { rev = d.rev; }
+                        if (d.changed) { renderPreview(d.text || ""); }
+                        backoff = 1000;
+                        setTimeout(loop, 150);
+                    })
+                    .catch(function () {
+                        clearTimeout(killer);
+                        if (myToken !== pollToken || screen !== currentScreen) { return; }
+                        setStatus("retry", "Reconnecting…");
+                        setTimeout(loop, backoff);
+                        backoff = Math.min(backoff * 2, 15000);
+                    });
+            })();
+        }
+
+        function post(body, okMsg, onDone) {
             sendBtn.disabled = true;
             clearBtn.disabled = true;
             return fetch("api.php", {
                 method: "POST",
                 headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
-                body: body
+                body: "screen=" + encodeURIComponent(currentScreen) + "&" + body
             })
                 .then(function (r) {
                     if (!r.ok) { throw new Error("http " + r.status); }
@@ -323,10 +546,11 @@
                 })
                 .then(function (d) {
                     if (d.error) { throw new Error(d.error); }
-                    rev = d.rev || rev;
-                    renderPreview(d.text || "");
+                    if (typeof d.rev === "number") { rev = d.rev; }
+                    if (typeof d.text === "string") { renderPreview(d.text); }
                     lastSentEl.textContent = "Last sent " + nowClock();
-                    toast(okMsg);
+                    if (okMsg) { toast(okMsg); }
+                    if (onDone) { onDone(d); }
                 })
                 .catch(function () {
                     toast("Could not reach the server — try again.");
@@ -334,14 +558,15 @@
                 .then(function () {
                     sendBtn.disabled = false;
                     clearBtn.disabled = false;
+                    refreshList();
                 });
         }
 
         function send() {
-            post("text=" + encodeURIComponent(textEl.value), "Sent to screen");
+            post("text=" + encodeURIComponent(textEl.value), "Sent to “" + currentScreen + "”");
         }
         function clearScreen() {
-            post("action=clear", "Screen cleared");
+            post("action=clear", "Cleared “" + currentScreen + "”");
         }
 
         sendBtn.addEventListener("click", send);
@@ -354,50 +579,183 @@
         });
 
         copyBtn.addEventListener("click", function () {
+            var url = viewerUrlFor(currentScreen);
             var done = function () { toast("Viewer link copied"); };
             if (navigator.clipboard && navigator.clipboard.writeText) {
-                navigator.clipboard.writeText(viewerUrl).then(done, function () {
-                    window.prompt("Copy this viewer link:", viewerUrl);
+                navigator.clipboard.writeText(url).then(done, function () {
+                    window.prompt("Copy this viewer link:", url);
                 });
             } else {
-                window.prompt("Copy this viewer link:", viewerUrl);
+                window.prompt("Copy this viewer link:", url);
             }
         });
 
-        // Live view of what's currently on screen, via the same long-poll endpoint.
-        function poll() {
-            var ctrl = new AbortController();
-            var killer = setTimeout(function () { ctrl.abort(); }, 35000);
-            fetch("api.php?since=" + rev, { signal: ctrl.signal, cache: "no-store" })
-                .then(function (r) {
-                    if (!r.ok) { throw new Error("http " + r.status); }
-                    return r.json();
-                })
+        screenSel.addEventListener("change", function () {
+            if (screenSel.value === "__new__") {
+                screenSel.value = currentScreen;
+                openNewScreen();
+            } else {
+                switchScreen(screenSel.value);
+            }
+        });
+
+        function openNewScreen() {
+            newScreenRow.hidden = false;
+            newScreenId.value = "";
+            newScreenId.focus();
+        }
+        function closeNewScreen() {
+            newScreenRow.hidden = true;
+        }
+        newScreenBtn.addEventListener("click", function () {
+            if (newScreenRow.hidden) { openNewScreen(); } else { closeNewScreen(); }
+        });
+        cancelNewBtn.addEventListener("click", closeNewScreen);
+        createScreenBtn.addEventListener("click", createScreen);
+        newScreenId.addEventListener("keydown", function (e) {
+            if (e.key === "Enter") { e.preventDefault(); createScreen(); }
+            if (e.key === "Escape") { closeNewScreen(); }
+        });
+
+        function createScreen() {
+            var id = cleanId(newScreenId.value);
+            if (!id) {
+                toast("Use a-z, 0-9, hyphen or underscore.");
+                return;
+            }
+            fetch("api.php", {
+                method: "POST",
+                headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
+                body: "action=create&screen=" + encodeURIComponent(id)
+            })
+                .then(function (r) { return r.json(); })
                 .then(function (d) {
-                    clearTimeout(killer);
-                    setStatus("ok", "Connected");
-                    if (typeof d.rev === "number") { rev = d.rev; }
-                    if (d.changed) { renderPreview(d.text || ""); }
-                    backoff = 1000;
-                    setTimeout(poll, 150);
+                    if (d.error) { throw new Error(d.error); }
+                    closeNewScreen();
+                    ensureOption(id);
+                    switchScreen(id);
+                    toast("Screen “" + id + "” ready");
                 })
-                .catch(function () {
-                    clearTimeout(killer);
-                    setStatus("retry", "Reconnecting…");
-                    setTimeout(poll, backoff);
-                    backoff = Math.min(backoff * 2, 15000);
-                });
+                .catch(function () { toast("Could not create that screen."); });
         }
 
-        fetch("api.php", { cache: "no-store" })
-            .then(function (r) { return r.json(); })
-            .then(function (d) {
-                rev = d.rev || 0;
-                renderPreview(d.text || "");
-                setStatus("ok", "Connected");
+        function deleteScreen(id) {
+            if (id === "main") { return; }
+            if (!window.confirm("Delete screen “" + id + "”? Anyone watching it will see it go blank.")) {
+                return;
+            }
+            fetch("api.php", {
+                method: "POST",
+                headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
+                body: "action=delete&screen=" + encodeURIComponent(id)
             })
-            .catch(function () { setStatus("retry", "Reconnecting…"); })
-            .then(function () { poll(); });
+                .then(function (r) { return r.json(); })
+                .then(function (d) {
+                    if (d.error) { throw new Error(d.error); }
+                    toast("Deleted “" + id + "”");
+                    var opt = screenSel.querySelector('option[value="' + id + '"]');
+                    if (opt) { opt.remove(); }
+                    if (currentScreen === id) { switchScreen("main"); }
+                    else { refreshList(); }
+                })
+                .catch(function () { toast("Could not delete that screen."); });
+        }
+
+        function rebuildSelect(screens) {
+            var have = {};
+            screens.forEach(function (s) { have[s.screen] = true; });
+            screenSel.innerHTML = "";
+            screens.forEach(function (s) {
+                var opt = document.createElement("option");
+                opt.value = s.screen;
+                opt.textContent = s.screen;
+                screenSel.appendChild(opt);
+            });
+            if (!have[currentScreen]) {
+                var opt = document.createElement("option");
+                opt.value = currentScreen;
+                opt.textContent = currentScreen + " (new)";
+                screenSel.appendChild(opt);
+            }
+            var sep = document.createElement("option");
+            sep.value = "__new__";
+            sep.textContent = "+ New screen…";
+            screenSel.appendChild(sep);
+            screenSel.value = currentScreen;
+        }
+
+        function rebuildList(screens) {
+            screenListEl.innerHTML = "";
+            var seen = {};
+            screens.forEach(function (s) { seen[s.screen] = true; });
+            if (!seen[currentScreen]) {
+                screens = screens.concat([{ screen: currentScreen, text: "", rev: 0 }]);
+            }
+            screens.forEach(function (s) {
+                var li = document.createElement("li");
+                if (s.screen === currentScreen) { li.className = "active"; }
+
+                var pick = document.createElement("button");
+                pick.type = "button";
+                pick.className = "s-pick";
+                pick.textContent = s.screen;
+                pick.addEventListener("click", function () { switchScreen(s.screen); });
+
+                var txt = document.createElement("span");
+                txt.className = "s-text";
+                var oneLine = (s.text || "").replace(/\s+/g, " ").trim();
+                if (oneLine) {
+                    txt.textContent = oneLine;
+                } else {
+                    txt.textContent = "empty";
+                    txt.className = "s-text dim";
+                }
+
+                var view = document.createElement("a");
+                view.className = "s-view";
+                view.href = viewerUrlFor(s.screen);
+                view.target = "_blank";
+                view.rel = "noopener";
+                view.textContent = "view ↗";
+
+                li.appendChild(pick);
+                li.appendChild(txt);
+                li.appendChild(view);
+
+                if (s.screen !== "main") {
+                    var del = document.createElement("button");
+                    del.type = "button";
+                    del.className = "s-del";
+                    del.setAttribute("aria-label", "Delete screen " + s.screen);
+                    del.textContent = "×";
+                    del.addEventListener("click", function () { deleteScreen(s.screen); });
+                    li.appendChild(del);
+                }
+
+                screenListEl.appendChild(li);
+            });
+        }
+
+        function refreshList() {
+            return fetch("api.php?list=1", { cache: "no-store" })
+                .then(function (r) { return r.json(); })
+                .then(function (d) {
+                    var screens = (d && d.screens) || [];
+                    rebuildSelect(screens);
+                    rebuildList(screens);
+                    screens.forEach(function (s) {
+                        if (s.screen === currentScreen && typeof s.text === "string" && previewEl.textContent === "") {
+                            renderPreview(s.text);
+                        }
+                    });
+                })
+                .catch(function () {});
+        }
+
+        // Boot.
+        reflectScreen();
+        refreshList().then(loadCurrent);
+        setInterval(refreshList, 6000);
     })();
     </script>
 </body>

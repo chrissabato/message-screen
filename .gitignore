@@ -1,2 +1,2 @@
-data/message.json.tmp
-data/.lock
+data/screens/*.json.tmp
+data/screens/.*.lock
