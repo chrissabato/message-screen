@@ -88,15 +88,34 @@ function ms_write_state($id, $text) {
     return $state;
 }
 
+function ms_screen_files() {
+    // glob() is disabled or open_basedir-restricted on some hosts; fall back to
+    // a directory read so the screen list is never silently truncated.
+    $names = array();
+    $files = @glob(SCREEN_DIR . '/*.json');
+    if (is_array($files) && !empty($files)) {
+        foreach ($files as $f) {
+            $names[] = basename($f, '.json');
+        }
+        return $names;
+    }
+    $dh = @opendir(SCREEN_DIR);
+    if ($dh) {
+        while (($entry = readdir($dh)) !== false) {
+            if (substr($entry, -5) === '.json') {
+                $names[] = substr($entry, 0, -5);
+            }
+        }
+        closedir($dh);
+    }
+    return $names;
+}
+
 function ms_list_screens() {
     $out = array();
-    $files = @glob(SCREEN_DIR . '/*.json');
-    if (is_array($files)) {
-        foreach ($files as $f) {
-            $id = basename($f, '.json');
-            if (preg_match(SCREEN_RE, $id)) {
-                $out[$id] = ms_read_state($id);
-            }
+    foreach (ms_screen_files() as $id) {
+        if (preg_match(SCREEN_RE, $id)) {
+            $out[$id] = ms_read_state($id);
         }
     }
     if (!isset($out[DEFAULT_SCREEN])) {
@@ -150,8 +169,12 @@ if ($method === 'POST') {
     if ($action === 'create') {
         ms_ensure_dir();
         if (!file_exists(ms_path($id))) {
-            @file_put_contents(ms_path($id),
+            $written = @file_put_contents(ms_path($id),
                 json_encode(ms_default_state($id), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+            if ($written === false) {
+                ms_send(array('error' => 'write_failed',
+                    'hint' => 'The data/screens/ directory must be writable by the web server user.'), 500);
+            }
         }
         ms_send(array('ok' => true) + ms_read_state($id), 200);
     }

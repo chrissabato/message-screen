@@ -405,10 +405,35 @@
             return "main";
         }
 
+        // A locally-remembered set of screen names, so the picker never loses a
+        // screen even if the server's list comes back incomplete.
+        function loadKnown() {
+            try {
+                var arr = JSON.parse(window.localStorage.getItem("ms.screens") || "[]");
+                return Array.isArray(arr) ? arr.filter(function (x) { return SCREEN_RE.test(x); }) : [];
+            } catch (e) { return []; }
+        }
+        function rememberScreen(id) {
+            if (!SCREEN_RE.test(id)) { return; }
+            var k = loadKnown();
+            if (k.indexOf(id) === -1) {
+                k.push(id);
+                try { window.localStorage.setItem("ms.screens", JSON.stringify(k)); } catch (e) {}
+            }
+        }
+        function forgetScreen(id) {
+            try {
+                window.localStorage.setItem("ms.screens",
+                    JSON.stringify(loadKnown().filter(function (x) { return x !== id; })));
+            } catch (e) {}
+        }
+
         var currentScreen = initialScreen();
+        rememberScreen(currentScreen);
         var rev = 0;
         var backoff = 1000;
         var pollToken = 0;
+        var currentPollCtrl = null;
         var toastTimer = null;
 
         function api(qs) {
@@ -468,6 +493,7 @@
             id = cleanId(id);
             if (!id || id === currentScreen) { return; }
             currentScreen = id;
+            rememberScreen(id);
             rev = 0;
             backoff = 1000;
             renderPreview("");
@@ -502,11 +528,15 @@
         }
 
         function startPolling() {
+            // Abort the previous screen's long-poll so it stops tying up a
+            // server worker for the full 20s hold when you switch screens.
+            if (currentPollCtrl) { try { currentPollCtrl.abort(); } catch (e) {} }
             var myToken = ++pollToken;
             (function loop() {
                 if (myToken !== pollToken) { return; }
                 var screen = currentScreen;
                 var ctrl = new AbortController();
+                currentPollCtrl = ctrl;
                 var killer = setTimeout(function () { ctrl.abort(); }, 35000);
                 fetch(api("since=" + rev), { signal: ctrl.signal, cache: "no-store" })
                     .then(function (r) {
@@ -632,11 +662,12 @@
                 .then(function (d) {
                     if (d.error) { throw new Error(d.error); }
                     closeNewScreen();
+                    rememberScreen(id);
                     ensureOption(id);
                     switchScreen(id);
                     toast("Screen “" + id + "” ready");
                 })
-                .catch(function () { toast("Could not create that screen."); });
+                .catch(function () { toast("Could not create that screen — is data/screens/ writable?"); });
         }
 
         function deleteScreen(id) {
@@ -653,6 +684,7 @@
                 .then(function (d) {
                     if (d.error) { throw new Error(d.error); }
                     toast("Deleted “" + id + "”");
+                    forgetScreen(id);
                     var opt = screenSel.querySelector('option[value="' + id + '"]');
                     if (opt) { opt.remove(); }
                     if (currentScreen === id) { switchScreen("main"); }
@@ -736,20 +768,36 @@
             });
         }
 
+        function mergeKnown(screens) {
+            // Start from the server list, then fold in every screen we know
+            // about locally (and always main + the current screen) so an
+            // incomplete server response can't drop one from the picker.
+            var byId = {};
+            screens.forEach(function (s) { byId[s.screen] = s; });
+            loadKnown().concat(["main", currentScreen]).forEach(function (id) {
+                if (SCREEN_RE.test(id) && !byId[id]) {
+                    byId[id] = { screen: id, text: "", rev: 0 };
+                }
+            });
+            return Object.keys(byId).sort().map(function (k) { return byId[k]; });
+        }
+
         function refreshList() {
             return fetch("api.php?list=1", { cache: "no-store" })
                 .then(function (r) { return r.json(); })
-                .then(function (d) {
-                    var screens = (d && d.screens) || [];
+                .then(function (d) { return (d && d.screens) || []; })
+                .catch(function () { return []; })
+                .then(function (screens) {
+                    screens.forEach(function (s) { rememberScreen(s.screen); });
+                    screens = mergeKnown(screens);
                     rebuildSelect(screens);
                     rebuildList(screens);
                     screens.forEach(function (s) {
-                        if (s.screen === currentScreen && typeof s.text === "string" && previewEl.textContent === "") {
+                        if (s.screen === currentScreen && typeof s.text === "string" && s.text && previewEl.textContent === "") {
                             renderPreview(s.text);
                         }
                     });
-                })
-                .catch(function () {});
+                });
         }
 
         // Boot.
