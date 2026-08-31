@@ -72,32 +72,6 @@
         line-height: 1.5;
     }
 
-    .screenbar {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        flex-wrap: wrap;
-        margin-bottom: 14px;
-    }
-    .screenbar label {
-        font-size: 11px;
-        font-weight: 600;
-        letter-spacing: 0.13em;
-        text-transform: uppercase;
-        color: var(--muted);
-    }
-    select {
-        font: inherit;
-        font-size: 15px;
-        font-weight: 600;
-        padding: 8px 12px;
-        border: 1px solid var(--hairline);
-        border-radius: 9px;
-        background: var(--field);
-        color: var(--fg);
-        min-width: 160px;
-    }
-    select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
     .newscreen-dialog {
         border: 1px solid var(--hairline);
@@ -293,7 +267,7 @@
         color: var(--fg);
     }
     .screens-body { padding-top: 14px; }
-    .screens-body .screenbar { margin-bottom: 12px; }
+    .screens-body #addScreenBtn { margin-bottom: 12px; }
     .screens ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
     .screens li {
         display: flex;
@@ -396,11 +370,7 @@
         <details class="screens" id="screensPanel">
             <summary>Screens<span class="cur" id="screensSummaryName">main</span></summary>
             <div class="screens-body">
-                <div class="screenbar">
-                    <label for="screenSel">Switch to</label>
-                    <select id="screenSel" aria-label="Screen to edit"></select>
-                    <button id="addScreenBtn" class="btn btn-quiet btn-sm" type="button">Add screen&hellip;</button>
-                </div>
+                <button id="addScreenBtn" class="btn btn-quiet btn-sm" type="button">Add screen&hellip;</button>
                 <ul id="screenList"></ul>
             </div>
         </details>
@@ -440,7 +410,6 @@
         var toastEl = document.getElementById("toast");
         var copyBtn = document.getElementById("copy");
         var viewerLink = document.getElementById("viewerLink");
-        var screenSel = document.getElementById("screenSel");
         var newScreenId = document.getElementById("newScreenId");
         var createScreenBtn = document.getElementById("createScreenBtn");
         var addScreenBtn = document.getElementById("addScreenBtn");
@@ -548,7 +517,6 @@
             else { u.searchParams.set("screen", currentScreen); }
             window.history.replaceState(null, "", u.pathname + u.search);
             try { window.localStorage.setItem("ms.screen", currentScreen); } catch (e) {}
-            if (screenSel.value !== currentScreen) { screenSel.value = currentScreen; }
         }
 
         function switchScreen(id) {
@@ -561,19 +529,8 @@
             renderPreview("");
             lastSentEl.textContent = "";
             reflectScreen();
-            ensureOption(currentScreen);
             loadCurrent();
             refreshList();
-        }
-
-        function ensureOption(id) {
-            for (var i = 0; i < screenSel.options.length; i++) {
-                if (screenSel.options[i].value === id) { return; }
-            }
-            var opt = document.createElement("option");
-            opt.value = id;
-            opt.textContent = id;
-            screenSel.appendChild(opt);
         }
 
         function loadCurrent() {
@@ -682,10 +639,6 @@
             }
         });
 
-        screenSel.addEventListener("change", function () {
-            switchScreen(screenSel.value);
-        });
-
         function openNewScreen() {
             newScreenId.value = "";
             if (typeof newScreenDialog.showModal === "function") {
@@ -729,7 +682,6 @@
                     newScreenId.value = "";
                     closeNewScreen();
                     rememberScreen(id);
-                    ensureOption(id);
                     switchScreen(id);
                     toast("Screen “" + id + "” ready");
                 })
@@ -751,31 +703,10 @@
                     if (d.error) { throw new Error(d.error); }
                     toast("Deleted “" + id + "”");
                     forgetScreen(id);
-                    var opt = screenSel.querySelector('option[value="' + id + '"]');
-                    if (opt) { opt.remove(); }
                     if (currentScreen === id) { switchScreen("main"); }
                     else { refreshList(); }
                 })
                 .catch(function () { toast("Could not delete that screen."); });
-        }
-
-        function rebuildSelect(screens) {
-            var have = {};
-            screens.forEach(function (s) { have[s.screen] = true; });
-            screenSel.innerHTML = "";
-            screens.forEach(function (s) {
-                var opt = document.createElement("option");
-                opt.value = s.screen;
-                opt.textContent = s.screen;
-                screenSel.appendChild(opt);
-            });
-            if (!have[currentScreen]) {
-                var opt = document.createElement("option");
-                opt.value = currentScreen;
-                opt.textContent = currentScreen + " (new)";
-                screenSel.appendChild(opt);
-            }
-            screenSel.value = currentScreen;
         }
 
         function rebuildList(screens) {
@@ -852,7 +783,6 @@
                 .then(function (screens) {
                     screens.forEach(function (s) { rememberScreen(s.screen); });
                     screens = mergeKnown(screens);
-                    rebuildSelect(screens);
                     rebuildList(screens);
                     screens.forEach(function (s) {
                         if (s.screen === currentScreen && typeof s.text === "string" && s.text && previewEl.textContent === "") {
