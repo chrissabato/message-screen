@@ -242,7 +242,40 @@
     .viewerlink a { color: var(--accent); text-decoration: none; font-weight: 600; }
     .viewerlink a:hover { text-decoration: underline; }
 
-    .screens { margin-top: 30px; padding-top: 20px; border-top: 1px solid var(--hairline); }
+    .screens { margin-top: 30px; border-top: 1px solid var(--hairline); }
+    .screens > summary {
+        list-style: none;
+        cursor: pointer;
+        user-select: none;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 16px 2px 0;
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.13em;
+        text-transform: uppercase;
+        color: var(--muted);
+    }
+    .screens > summary::-webkit-details-marker { display: none; }
+    .screens > summary::before {
+        content: "\25B8";
+        font-size: 9px;
+        transition: transform 120ms ease;
+    }
+    .screens[open] > summary::before { transform: rotate(90deg); }
+    .screens > summary:hover { color: var(--fg); }
+    .screens > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+    .screens > summary .cur {
+        margin-left: auto;
+        text-transform: none;
+        letter-spacing: 0;
+        font-size: 13px;
+        color: var(--fg);
+    }
+    .screens-body { padding-top: 14px; }
+    .screens-body .screenbar { margin-bottom: 10px; }
+    .screens-body .newscreen { margin: 0 0 12px; }
     .screens ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
     .screens li {
         display: flex;
@@ -307,7 +340,7 @@
     .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
     @media (prefers-reduced-motion: reduce) {
-        .btn, .toast, .dot { transition: none; }
+        .btn, .toast, .dot, .screens > summary::before { transition: none; }
     }
 </style>
 </head>
@@ -315,21 +348,8 @@
     <main class="wrap">
         <header>
             <h1>Message Screen</h1>
-            <p>Pick a screen, type a message, and press Send. It fills that screen for everyone watching it.</p>
+            <p>Type a message and press Send. It fills the screen for everyone watching it.</p>
         </header>
-
-        <div class="screenbar">
-            <label for="screenSel">Screen</label>
-            <select id="screenSel" aria-label="Screen to edit"></select>
-            <button id="newScreenBtn" class="btn btn-quiet btn-sm" type="button">New&hellip;</button>
-        </div>
-        <div class="newscreen" id="newScreenRow" hidden>
-            <input id="newScreenId" type="text" placeholder="screen-name" autocomplete="off"
-                   maxlength="64" pattern="[A-Za-z0-9][A-Za-z0-9_-]{0,63}"
-                   aria-label="New screen name">
-            <button id="createScreenBtn" class="btn btn-quiet btn-sm" type="button">Create &amp; switch</button>
-            <button id="cancelNewBtn" class="btn btn-quiet btn-sm" type="button">Cancel</button>
-        </div>
 
         <div class="status" id="status" data-state="idle">
             <span class="dot"></span><span id="statusText">Connecting&hellip;</span>
@@ -355,10 +375,24 @@
             </div>
         </section>
 
-        <section class="screens">
-            <span class="label">All screens</span>
-            <ul id="screenList"></ul>
-        </section>
+        <details class="screens" id="screensPanel">
+            <summary>Screens<span class="cur" id="screensSummaryName">main</span></summary>
+            <div class="screens-body">
+                <div class="screenbar">
+                    <label for="screenSel">Switch to</label>
+                    <select id="screenSel" aria-label="Screen to edit"></select>
+                    <button id="newScreenBtn" class="btn btn-quiet btn-sm" type="button">New&hellip;</button>
+                </div>
+                <div class="newscreen" id="newScreenRow" hidden>
+                    <input id="newScreenId" type="text" placeholder="screen-name" autocomplete="off"
+                           maxlength="64" pattern="[A-Za-z0-9][A-Za-z0-9_-]{0,63}"
+                           aria-label="New screen name">
+                    <button id="createScreenBtn" class="btn btn-quiet btn-sm" type="button">Create &amp; switch</button>
+                    <button id="cancelNewBtn" class="btn btn-quiet btn-sm" type="button">Cancel</button>
+                </div>
+                <ul id="screenList"></ul>
+            </div>
+        </details>
     </main>
 
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -388,6 +422,8 @@
         var createScreenBtn = document.getElementById("createScreenBtn");
         var cancelNewBtn = document.getElementById("cancelNewBtn");
         var screenListEl = document.getElementById("screenList");
+        var screensPanel = document.getElementById("screensPanel");
+        var screensSummaryName = document.getElementById("screensSummaryName");
 
         function cleanId(raw) {
             var id = String(raw || "").toLowerCase().trim();
@@ -480,6 +516,7 @@
 
         function reflectScreen() {
             onairNameEl.textContent = currentScreen;
+            screensSummaryName.textContent = currentScreen;
             viewerLink.href = viewerUrlFor(currentScreen);
             var u = new URL(window.location.href);
             if (currentScreen === "main") { u.searchParams.delete("screen"); }
@@ -630,6 +667,7 @@
         });
 
         function openNewScreen() {
+            screensPanel.open = true;
             newScreenRow.hidden = false;
             newScreenId.value = "";
             newScreenId.focus();
@@ -799,6 +837,16 @@
                     });
                 });
         }
+
+        // The screens panel stays collapsed by default; remember if it's opened.
+        try {
+            if (window.localStorage.getItem("ms.screensOpen") === "1") { screensPanel.open = true; }
+        } catch (e) {}
+        screensPanel.addEventListener("toggle", function () {
+            try {
+                window.localStorage.setItem("ms.screensOpen", screensPanel.open ? "1" : "0");
+            } catch (e) {}
+        });
 
         // Boot.
         reflectScreen();
