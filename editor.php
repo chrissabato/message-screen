@@ -79,7 +79,7 @@
         flex-wrap: wrap;
         margin-bottom: 14px;
     }
-    .screenbar label {
+    .screenbar label, .newscreen label {
         font-size: 11px;
         font-weight: 600;
         letter-spacing: 0.13em;
@@ -381,14 +381,13 @@
                 <div class="screenbar">
                     <label for="screenSel">Switch to</label>
                     <select id="screenSel" aria-label="Screen to edit"></select>
-                    <button id="newScreenBtn" class="btn btn-quiet btn-sm" type="button">New&hellip;</button>
                 </div>
-                <div class="newscreen" id="newScreenRow" hidden>
+                <div class="newscreen" id="newScreenRow">
+                    <label for="newScreenId">Add</label>
                     <input id="newScreenId" type="text" placeholder="screen-name" autocomplete="off"
                            maxlength="64" pattern="[A-Za-z0-9][A-Za-z0-9_-]{0,63}"
                            aria-label="New screen name">
                     <button id="createScreenBtn" class="btn btn-quiet btn-sm" type="button">Create &amp; switch</button>
-                    <button id="cancelNewBtn" class="btn btn-quiet btn-sm" type="button">Cancel</button>
                 </div>
                 <ul id="screenList"></ul>
             </div>
@@ -416,11 +415,8 @@
         var copyBtn = document.getElementById("copy");
         var viewerLink = document.getElementById("viewerLink");
         var screenSel = document.getElementById("screenSel");
-        var newScreenBtn = document.getElementById("newScreenBtn");
-        var newScreenRow = document.getElementById("newScreenRow");
         var newScreenId = document.getElementById("newScreenId");
         var createScreenBtn = document.getElementById("createScreenBtn");
-        var cancelNewBtn = document.getElementById("cancelNewBtn");
         var screenListEl = document.getElementById("screenList");
         var screensPanel = document.getElementById("screensPanel");
         var screensSummaryName = document.getElementById("screensSummaryName");
@@ -658,31 +654,12 @@
         });
 
         screenSel.addEventListener("change", function () {
-            if (screenSel.value === "__new__") {
-                screenSel.value = currentScreen;
-                openNewScreen();
-            } else {
-                switchScreen(screenSel.value);
-            }
+            switchScreen(screenSel.value);
         });
 
-        function openNewScreen() {
-            screensPanel.open = true;
-            newScreenRow.hidden = false;
-            newScreenId.value = "";
-            newScreenId.focus();
-        }
-        function closeNewScreen() {
-            newScreenRow.hidden = true;
-        }
-        newScreenBtn.addEventListener("click", function () {
-            if (newScreenRow.hidden) { openNewScreen(); } else { closeNewScreen(); }
-        });
-        cancelNewBtn.addEventListener("click", closeNewScreen);
         createScreenBtn.addEventListener("click", createScreen);
         newScreenId.addEventListener("keydown", function (e) {
             if (e.key === "Enter") { e.preventDefault(); createScreen(); }
-            if (e.key === "Escape") { closeNewScreen(); }
         });
 
         function createScreen() {
@@ -699,7 +676,7 @@
                 .then(function (r) { return r.json(); })
                 .then(function (d) {
                     if (d.error) { throw new Error(d.error); }
-                    closeNewScreen();
+                    newScreenId.value = "";
                     rememberScreen(id);
                     ensureOption(id);
                     switchScreen(id);
@@ -747,10 +724,6 @@
                 opt.textContent = currentScreen + " (new)";
                 screenSel.appendChild(opt);
             }
-            var sep = document.createElement("option");
-            sep.value = "__new__";
-            sep.textContent = "+ New screen…";
-            screenSel.appendChild(sep);
             screenSel.value = currentScreen;
         }
 
