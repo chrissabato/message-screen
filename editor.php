@@ -79,7 +79,7 @@
         flex-wrap: wrap;
         margin-bottom: 14px;
     }
-    .screenbar label, .newscreen label {
+    .screenbar label {
         font-size: 11px;
         font-weight: 600;
         letter-spacing: 0.13em;
@@ -99,23 +99,42 @@
     }
     select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
-    .newscreen {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        flex-wrap: wrap;
-        margin: -4px 0 16px;
+    .newscreen-dialog {
+        border: 1px solid var(--hairline);
+        border-radius: 14px;
+        padding: 0;
+        width: min(380px, calc(100vw - 32px));
+        background: var(--panel);
+        color: var(--fg);
+        box-shadow: var(--shadow);
     }
-    .newscreen input {
+    .newscreen-dialog::backdrop { background: rgba(10, 12, 15, 0.5); }
+    .dlg-body { padding: 22px; }
+    .dlg-body h2 {
+        font-family: "Archivo", "Helvetica Neue", Arial, sans-serif;
+        font-weight: 700;
+        font-size: 18px;
+        letter-spacing: -0.01em;
+        margin: 0 0 4px;
+    }
+    .dlg-body p {
+        margin: 0 0 16px;
+        color: var(--muted);
+        font-size: 13px;
+        line-height: 1.5;
+    }
+    .dlg-body input {
+        width: 100%;
         font: inherit;
         font-size: 15px;
-        padding: 8px 12px;
+        padding: 10px 12px;
         border: 1px solid var(--hairline);
         border-radius: 9px;
         background: var(--field);
         color: var(--fg);
     }
-    .newscreen input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+    .dlg-body input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+    .dlg-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
 
     .status {
         display: flex;
@@ -274,8 +293,7 @@
         color: var(--fg);
     }
     .screens-body { padding-top: 14px; }
-    .screens-body .screenbar { margin-bottom: 10px; }
-    .screens-body .newscreen { margin: 0 0 12px; }
+    .screens-body .screenbar { margin-bottom: 12px; }
     .screens ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
     .screens li {
         display: flex;
@@ -381,18 +399,26 @@
                 <div class="screenbar">
                     <label for="screenSel">Switch to</label>
                     <select id="screenSel" aria-label="Screen to edit"></select>
-                </div>
-                <div class="newscreen" id="newScreenRow">
-                    <label for="newScreenId">Add</label>
-                    <input id="newScreenId" type="text" placeholder="screen-name" autocomplete="off"
-                           maxlength="64" pattern="[A-Za-z0-9][A-Za-z0-9_-]{0,63}"
-                           aria-label="New screen name">
-                    <button id="createScreenBtn" class="btn btn-quiet btn-sm" type="button">Create &amp; switch</button>
+                    <button id="addScreenBtn" class="btn btn-quiet btn-sm" type="button">Add screen&hellip;</button>
                 </div>
                 <ul id="screenList"></ul>
             </div>
         </details>
     </main>
+
+    <dialog class="newscreen-dialog" id="newScreenDialog">
+        <div class="dlg-body">
+            <h2>Add a screen</h2>
+            <p>Lowercase letters, numbers, hyphen or underscore. You&rsquo;ll switch to it once it&rsquo;s created.</p>
+            <input id="newScreenId" type="text" placeholder="screen-name" autocomplete="off"
+                   maxlength="64" pattern="[A-Za-z0-9][A-Za-z0-9_-]{0,63}"
+                   aria-label="New screen name">
+            <div class="dlg-actions">
+                <button id="cancelNewBtn" class="btn btn-quiet btn-sm" type="button">Cancel</button>
+                <button id="createScreenBtn" class="btn btn-primary btn-sm" type="button">Create &amp; switch</button>
+            </div>
+        </div>
+    </dialog>
 
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -417,6 +443,9 @@
         var screenSel = document.getElementById("screenSel");
         var newScreenId = document.getElementById("newScreenId");
         var createScreenBtn = document.getElementById("createScreenBtn");
+        var addScreenBtn = document.getElementById("addScreenBtn");
+        var cancelNewBtn = document.getElementById("cancelNewBtn");
+        var newScreenDialog = document.getElementById("newScreenDialog");
         var screenListEl = document.getElementById("screenList");
         var screensPanel = document.getElementById("screensPanel");
         var screensSummaryName = document.getElementById("screensSummaryName");
@@ -657,6 +686,27 @@
             switchScreen(screenSel.value);
         });
 
+        function openNewScreen() {
+            newScreenId.value = "";
+            if (typeof newScreenDialog.showModal === "function") {
+                newScreenDialog.showModal();
+            } else {
+                newScreenDialog.setAttribute("open", "");
+            }
+            newScreenId.focus();
+        }
+        function closeNewScreen() {
+            if (typeof newScreenDialog.close === "function") {
+                newScreenDialog.close();
+            } else {
+                newScreenDialog.removeAttribute("open");
+            }
+        }
+        addScreenBtn.addEventListener("click", openNewScreen);
+        cancelNewBtn.addEventListener("click", closeNewScreen);
+        newScreenDialog.addEventListener("click", function (e) {
+            if (e.target === newScreenDialog) { closeNewScreen(); }
+        });
         createScreenBtn.addEventListener("click", createScreen);
         newScreenId.addEventListener("keydown", function (e) {
             if (e.key === "Enter") { e.preventDefault(); createScreen(); }
@@ -677,6 +727,7 @@
                 .then(function (d) {
                     if (d.error) { throw new Error(d.error); }
                     newScreenId.value = "";
+                    closeNewScreen();
                     rememberScreen(id);
                     ensureOption(id);
                     switchScreen(id);
