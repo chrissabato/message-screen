@@ -338,8 +338,29 @@
         cursor: pointer;
         padding: 0;
         flex: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
     }
+    .screens .s-pick::before {
+        content: "";
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        border: 2px solid var(--muted);
+        box-sizing: border-box;
+        flex: none;
+        transition: border-color 120ms ease, box-shadow 120ms ease;
+    }
+    .screens .s-pick:hover { color: var(--accent); }
+    .screens .s-pick:hover::before { border-color: var(--accent); }
+    .screens .s-pick:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
     .screens li.active .s-pick { color: var(--accent); }
+    .screens li.active .s-pick::before {
+        border-color: var(--accent);
+        background: var(--accent);
+        box-shadow: inset 0 0 0 2px var(--panel);
+    }
     .screens .s-text {
         flex: 1;
         min-width: 0;
