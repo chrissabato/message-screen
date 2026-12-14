@@ -34,6 +34,17 @@ $titleSuffix = $screen === 'main' ? '' : ' — ' . $screen;
     }
     body { transition: background-color 140ms ease; }
     body.has-msg { background: rgba(11, 13, 16, 0.5); }
+    body::after {
+        content: "";
+        position: fixed;
+        inset: 0;
+        border: 6px solid #39FF14;
+        box-shadow: inset 0 0 18px rgba(57, 255, 20, 0.6);
+        pointer-events: none;
+        opacity: 0;
+        transition: opacity 140ms ease;
+    }
+    body.has-msg::after { opacity: 1; }
     body {
         overflow: hidden;
         color: var(--fg);
