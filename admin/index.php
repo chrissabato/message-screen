@@ -17,7 +17,7 @@
         --fg: #1A1D21;
         --muted: #6B7280;
         --hairline: #E4E2DC;
-        --accent: #B7841F;
+        --accent: #177A08;
         --accent-fg: #FFFFFF;
         --field: #FCFBF9;
         --good: #2F9E44;
@@ -32,8 +32,8 @@
             --fg: #F2F0EB;
             --muted: #8A929C;
             --hairline: #232A33;
-            --accent: #E8B049;
-            --accent-fg: #1A1400;
+            --accent: #39FF14;
+            --accent-fg: #0A1A00;
             --field: #0E1216;
             --good: #4CE07A;
             --warn: #E8B049;

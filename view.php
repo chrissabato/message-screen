@@ -24,7 +24,7 @@ $titleSuffix = $screen === 'main' ? '' : ' — ' . $screen;
         --bg: #0B0D10;
         --fg: #F2F0EB;
         --muted: #6B7480;
-        --accent: #E8B049;
+        --accent: #39FF14;
     }
     * { box-sizing: border-box; }
     html, body {
