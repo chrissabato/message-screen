@@ -6,7 +6,7 @@ Broadcast short text messages to anyone watching, across one or many **screens**
   fits without scrolling the page; refits on resize; picks up new messages within ~1s.
   Move the mouse to reveal the screen name and a full-screen button.
   `view.php?screen=<name>` watches a specific screen; plain `view.php` watches `main`.
-- **`editor.php`** — pick a screen from the dropdown (or **New…** to make one), type a
+- **`admin/`** — the editor. Pick a screen from the dropdown (or **New…** to make one), type a
   message, press **Send to screen** (or Ctrl/⌘+Enter). **Clear screen** blanks it.
   Shows what's on the selected screen now, a list of all screens with their current
   message, and a copyable viewer link per screen. `×` deletes a screen (`main` stays).
@@ -38,7 +38,7 @@ PHP_CLI_SERVER_WORKERS=4 php -S localhost:8000
 20 seconds, and the single-process built-in server would otherwise block every other
 request while it waits. Real web servers (Apache/nginx + PHP-FPM) handle this fine.
 
-Then open <http://localhost:8000/editor.php> and, in other tabs,
+Then open <http://localhost:8000/admin/> and, in other tabs,
 <http://localhost:8000/view.php> and <http://localhost:8000/view.php?screen=stage>.
 
 ## Deploy
@@ -62,7 +62,8 @@ location ^~ /data/ { deny all; }
 
 - Each screen's state lives in `data/screens/<name>.json`:
   `{"screen": "...", "text": "...", "rev": N, "updatedAt": <unix>}`.
-- `api.php`:
+- `admin/api.php` (the full API; the public `api.php` only allows the two
+  single-screen GETs below):
   - `GET api.php?list=1` — every screen and its current message.
   - `GET api.php?screen=<name>` — that screen's state.
   - `GET api.php?screen=<name>&since=N` — blocks up to 20s until `rev` changes
@@ -80,6 +81,8 @@ location ^~ /data/ { deny all; }
 
 ## Notes
 
-- Anyone who can reach `editor.php` can change any screen — there is no login by design.
-  To restrict it, put HTTP basic auth on `editor.php` (and `POST` to `api.php`) at the
-  web-server level.
+- The viewer is public; the editor and every write live under `admin/`. Protect that
+  one folder at the web-server level (for example an `admin/.htaccess` with your
+  login rules). The top-level `api.php` only answers read requests for a single
+  screen; writes, the screen list and presets go through `admin/api.php`.
+  `editor.php` just redirects to `admin/` for old bookmarks.

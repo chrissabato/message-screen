@@ -1,6 +1,8 @@
 <?php
 /**
  * Message Screen API — flat-file state, no database.
+ * Public requests get read-only access to one screen; everything below that
+ * writes, lists or touches presets is only reachable through admin/api.php.
  * PHP 7.2 compatible (no arrow functions, no typed properties).
  *
  * Every "screen" is one file: data/screens/<id>.json holding
@@ -207,6 +209,12 @@ function ms_clean_text($raw) {
 }
 
 $method = isset($_SERVER['REQUEST_METHOD']) ? strtoupper($_SERVER['REQUEST_METHOD']) : 'GET';
+
+/* Only admin/api.php (which defines MS_ADMIN) may write, list screens or touch
+ * presets. Called directly, this file serves the viewer's reads and nothing else. */
+if (!defined('MS_ADMIN') && ($method !== 'GET' || isset($_GET['list']) || isset($_GET['presets']))) {
+    ms_send(array('error' => 'forbidden', 'hint' => 'Use admin/api.php.'), 403);
+}
 
 /* --- list every screen (for the editor's picker) --- */
 if ($method === 'GET' && isset($_GET['list'])) {
