@@ -29,8 +29,10 @@ $titleSuffix = $screen === 'main' ? '' : ' — ' . $screen;
     html, body {
         margin: 0;
         height: 100%;
-        background: var(--bg);
+        background: transparent;
     }
+    body { transition: background-color 140ms ease; }
+    body.has-msg { background: rgba(11, 13, 16, 0.25); }
     body {
         overflow: hidden;
         color: var(--fg);
@@ -189,6 +191,7 @@ $titleSuffix = $screen === 'main' ? '' : ' — ' . $screen;
             text = text || "";
             if (text === currentText) { return; }
             currentText = text;
+            document.body.classList.toggle("has-msg", !!text);
 
             if (!text) {
                 msgEl.hidden = true;
