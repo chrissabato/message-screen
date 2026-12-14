@@ -10,6 +10,8 @@ Broadcast short text messages to anyone watching, across one or many **screens**
   message, press **Send to screen** (or Ctrl/⌘+Enter). **Clear screen** blanks it.
   Shows what's on the selected screen now, a list of all screens with their current
   message, and a copyable viewer link per screen. `×` deletes a screen (`main` stays).
+  **Save as preset** keeps the typed message in the Presets list (shared by every
+  screen and every editor); click a preset to put it back in the message box.
 
 The bare URL (`index.php`) redirects to the viewer; `index.php?screen=<name>` too.
 
@@ -70,6 +72,8 @@ location ^~ /data/ { deny all; }
   - `POST api.php` with `screen=<name>&action=clear` — store an empty message.
   - `POST api.php` with `screen=<name>&action=create` — make the screen if missing.
   - `POST api.php` with `screen=<name>&action=delete` — remove it (`main` refused).
+  - `GET api.php?presets=1` — saved presets, stored in `data/presets.json`.
+  - `POST api.php` with `action=preset_save&text=...` / `action=preset_delete&id=...`.
   - Writes go through `flock` + write-temp-then-`rename` for atomicity.
 - Messages are capped at 5000 characters; control characters (except newline/tab) are
   stripped. The viewer renders text with `textContent`, never `innerHTML`.

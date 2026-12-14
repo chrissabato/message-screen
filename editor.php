@@ -186,6 +186,55 @@
 
     .btn-sm { font-size: 13px; padding: 7px 12px; }
 
+    .presets { margin-top: 24px; }
+    .presets-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 10px;
+    }
+    .presets-head .label { margin-bottom: 0; }
+    .preset-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+    .preset-list li {
+        display: flex;
+        align-items: center;
+        max-width: 100%;
+        border: 1px solid var(--hairline);
+        border-radius: 9px;
+        background: var(--panel);
+        font-size: 14px;
+    }
+    .preset-list li:hover { border-color: var(--accent); }
+    .p-use {
+        font: inherit;
+        font-weight: 500;
+        background: none;
+        border: none;
+        color: var(--fg);
+        cursor: pointer;
+        padding: 8px 4px 8px 12px;
+        min-width: 0;
+        max-width: 260px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        text-align: left;
+    }
+    .p-del {
+        font: inherit;
+        background: none;
+        border: none;
+        color: var(--muted);
+        cursor: pointer;
+        padding: 8px 10px 8px 6px;
+        line-height: 1;
+        flex: none;
+    }
+    .p-del:hover { color: var(--danger); }
+    .p-use:focus-visible, .p-del:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 8px; }
+    .presets-empty { font-size: 13px; color: var(--muted); margin: 0; }
+
     .onair {
         margin-top: 28px;
         padding-top: 20px;
@@ -358,6 +407,15 @@
             <button id="clear" class="btn btn-quiet" type="button">Clear screen</button>
         </div>
 
+        <section class="presets" aria-labelledby="presetsLabel">
+            <div class="presets-head">
+                <span class="label" id="presetsLabel">Presets</span>
+                <button id="savePreset" class="btn btn-quiet btn-sm" type="button">Save as preset</button>
+            </div>
+            <ul class="preset-list" id="presetList"></ul>
+            <p class="presets-empty" id="presetsEmpty">No presets yet. Type a message and press &ldquo;Save as preset&rdquo; to keep it handy.</p>
+        </section>
+
         <section class="onair">
             <span class="label">On &ldquo;<span id="onairName">main</span>&rdquo; now</span>
             <div class="preview" id="preview"><span class="empty">&mdash; nothing on screen &mdash;</span></div>
@@ -418,6 +476,9 @@
         var screenListEl = document.getElementById("screenList");
         var screensPanel = document.getElementById("screensPanel");
         var screensSummaryName = document.getElementById("screensSummaryName");
+        var savePresetBtn = document.getElementById("savePreset");
+        var presetListEl = document.getElementById("presetList");
+        var presetsEmptyEl = document.getElementById("presetsEmpty");
 
         function cleanId(raw) {
             var id = String(raw || "").toLowerCase().trim();
@@ -792,6 +853,86 @@
                 });
         }
 
+        // Presets: saved messages shared by every screen. Clicking one puts it
+        // in the message box, ready to send.
+        function renderPresets(presets) {
+            presetListEl.innerHTML = "";
+            presetsEmptyEl.hidden = presets.length > 0;
+            presets.forEach(function (p) {
+                var li = document.createElement("li");
+
+                var use = document.createElement("button");
+                use.type = "button";
+                use.className = "p-use";
+                use.textContent = p.text.replace(/\s+/g, " ").trim();
+                use.title = p.text;
+                use.addEventListener("click", function () {
+                    textEl.value = p.text;
+                    updateCount();
+                    textEl.focus();
+                });
+
+                var del = document.createElement("button");
+                del.type = "button";
+                del.className = "p-del";
+                del.textContent = "×";
+                del.setAttribute("aria-label", "Delete preset");
+                del.addEventListener("click", function () { deletePreset(p); });
+
+                li.appendChild(use);
+                li.appendChild(del);
+                presetListEl.appendChild(li);
+            });
+        }
+
+        function presetPost(body) {
+            return fetch("api.php", {
+                method: "POST",
+                headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
+                body: body
+            })
+                .then(function (r) { return r.json(); })
+                .then(function (d) {
+                    if (!d || d.error) { throw new Error((d && d.error) || "error"); }
+                    renderPresets(d.presets || []);
+                    return d;
+                });
+        }
+
+        function loadPresets() {
+            return fetch("api.php?presets=1", { cache: "no-store" })
+                .then(function (r) { return r.json(); })
+                .then(function (d) { renderPresets((d && d.presets) || []); })
+                .catch(function () {});
+        }
+
+        function savePreset() {
+            var text = textEl.value;
+            if (!text.trim()) {
+                toast("Type a message first.");
+                textEl.focus();
+                return;
+            }
+            presetPost("action=preset_save&text=" + encodeURIComponent(text))
+                .then(function () { toast("Saved as preset"); })
+                .catch(function (e) {
+                    toast(e.message === "too_many_presets"
+                        ? "Too many presets — delete one first."
+                        : "Could not save the preset.");
+                });
+        }
+
+        function deletePreset(p) {
+            var oneLine = p.text.replace(/\s+/g, " ").trim();
+            if (oneLine.length > 60) { oneLine = oneLine.slice(0, 57) + "…"; }
+            if (!window.confirm("Delete preset “" + oneLine + "”?")) { return; }
+            presetPost("action=preset_delete&id=" + encodeURIComponent(p.id))
+                .then(function () { toast("Preset deleted"); })
+                .catch(function () { toast("Could not delete the preset."); });
+        }
+
+        savePresetBtn.addEventListener("click", savePreset);
+
         // The screens panel stays collapsed by default; remember if it's opened.
         try {
             if (window.localStorage.getItem("ms.screensOpen") === "1") { screensPanel.open = true; }
@@ -805,7 +946,9 @@
         // Boot.
         reflectScreen();
         refreshList().then(loadCurrent);
+        loadPresets();
         setInterval(refreshList, 6000);
+        setInterval(loadPresets, 15000);
     })();
     </script>
 </body>

@@ -2,6 +2,9 @@
 data/screens/*.json
 data/screens/*.json.tmp
 data/screens/.*.lock
+data/presets.json
+data/presets.json.tmp
+data/.presets.lock
 
 # Server-specific config — kept out of the repo.
 .htaccess

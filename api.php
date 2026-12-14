@@ -14,6 +14,11 @@
  *   POST api.php  screen=<id>&action=clear   -> stores an empty message
  *   POST api.php  screen=<id>&action=create  -> creates the screen if missing (no rev bump)
  *   POST api.php  screen=<id>&action=delete  -> removes the screen ("main" cannot be deleted)
+ *
+ * Presets (saved messages, shared by every screen) live in data/presets.json:
+ *   GET  api.php?presets=1                        -> {"presets":[{id,text}, ...]}
+ *   POST api.php  action=preset_save&text=...     -> adds a preset (an existing identical one is reused)
+ *   POST api.php  action=preset_delete&id=<id>    -> removes that preset
  */
 
 header('X-Content-Type-Options: nosniff');
@@ -24,6 +29,8 @@ define('MAX_LEN', 5000);            // characters per message
 define('POLL_TIMEOUT', 20);        // seconds a ?since= request may block
 define('POLL_INTERVAL_US', 400000); // 0.4s between checks while blocking
 define('SCREEN_RE', '/^[a-z0-9][a-z0-9_-]{0,63}$/');
+define('PRESET_FILE', __DIR__ . '/data/presets.json');
+define('MAX_PRESETS', 200);
 
 function ms_default_state($id) {
     return array('screen' => $id, 'text' => '', 'rev' => 0, 'updatedAt' => 0);
@@ -125,6 +132,59 @@ function ms_list_screens() {
     return array_values($out);
 }
 
+function ms_read_presets() {
+    $raw = @file_get_contents(PRESET_FILE);
+    $data = ($raw === false || $raw === '') ? null : json_decode($raw, true);
+    $out = array();
+    if (is_array($data)) {
+        foreach ($data as $p) {
+            if (is_array($p) && isset($p['id'], $p['text']) && preg_match('/^[a-f0-9]{1,32}$/', (string) $p['id'])) {
+                $out[] = array('id' => (string) $p['id'], 'text' => (string) $p['text']);
+            }
+        }
+    }
+    return $out;
+}
+
+/**
+ * Run $fn(presets) -> presets|null under an exclusive lock and save the result.
+ * Returns the saved list, the unchanged list if $fn returned null, or false on failure.
+ */
+function ms_update_presets($fn) {
+    $dir = dirname(PRESET_FILE);
+    if (!is_dir($dir)) {
+        @mkdir($dir, 0775, true);
+    }
+    $lock = @fopen($dir . '/.presets.lock', 'c');
+    if ($lock === false) {
+        return false;
+    }
+    $result = false;
+    if (flock($lock, LOCK_EX)) {
+        $presets = ms_read_presets();
+        $next    = call_user_func($fn, $presets);
+        if ($next === null) {
+            $result = $presets;
+        } else {
+            $json = json_encode(array_values($next), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            $tmp  = PRESET_FILE . '.tmp';
+            if (@file_put_contents($tmp, $json) !== false && @rename($tmp, PRESET_FILE)) {
+                $result = array_values($next);
+            }
+        }
+        flock($lock, LOCK_UN);
+    }
+    fclose($lock);
+    return $result;
+}
+
+function ms_new_preset_id() {
+    if (function_exists('random_bytes')) {
+        return bin2hex(random_bytes(6));
+    }
+    return substr(md5(uniqid('', true)), 0, 12);
+}
+
 function ms_send($payload, $status) {
     if ($status) {
         http_response_code($status);
@@ -151,6 +211,57 @@ $method = isset($_SERVER['REQUEST_METHOD']) ? strtoupper($_SERVER['REQUEST_METHO
 /* --- list every screen (for the editor's picker) --- */
 if ($method === 'GET' && isset($_GET['list'])) {
     ms_send(array('screens' => ms_list_screens()), 200);
+}
+
+/* --- presets: saved messages shared by every screen --- */
+if ($method === 'GET' && isset($_GET['presets'])) {
+    ms_send(array('presets' => ms_read_presets()), 200);
+}
+$postAction = ($method === 'POST' && isset($_POST['action'])) ? (string) $_POST['action'] : '';
+if ($postAction === 'preset_save') {
+    $text = ms_clean_text(isset($_POST['text']) ? $_POST['text'] : '');
+    if (trim($text) === '') {
+        ms_send(array('error' => 'empty_preset'), 400);
+    }
+    $full = false;
+    $saved = ms_update_presets(function ($presets) use ($text, &$full) {
+        foreach ($presets as $p) {
+            if ($p['text'] === $text) {
+                return null; // already saved
+            }
+        }
+        if (count($presets) >= MAX_PRESETS) {
+            $full = true;
+            return null;
+        }
+        $presets[] = array('id' => ms_new_preset_id(), 'text' => $text);
+        return $presets;
+    });
+    if ($full) {
+        ms_send(array('error' => 'too_many_presets', 'hint' => 'Delete a preset first.'), 400);
+    }
+    if ($saved === false) {
+        ms_send(array('error' => 'write_failed',
+            'hint' => 'The data/ directory must be writable by the web server user.'), 500);
+    }
+    ms_send(array('ok' => true, 'presets' => $saved), 200);
+}
+if ($postAction === 'preset_delete') {
+    $pid = isset($_POST['id']) ? (string) $_POST['id'] : '';
+    $saved = ms_update_presets(function ($presets) use ($pid) {
+        $out = array();
+        foreach ($presets as $p) {
+            if ($p['id'] !== $pid) {
+                $out[] = $p;
+            }
+        }
+        return $out;
+    });
+    if ($saved === false) {
+        ms_send(array('error' => 'write_failed',
+            'hint' => 'The data/ directory must be writable by the web server user.'), 500);
+    }
+    ms_send(array('ok' => true, 'presets' => $saved), 200);
 }
 
 /* --- resolve the target screen --- */
