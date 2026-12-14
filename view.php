@@ -33,7 +33,7 @@ $titleSuffix = $screen === 'main' ? '' : ' — ' . $screen;
         background: transparent;
     }
     body { transition: background-color 140ms ease; }
-    body.has-msg { background: rgba(11, 13, 16, 0.5); }
+    body.has-msg { background: rgba(11, 13, 16, 0.75); }
     body::after {
         content: "";
         position: fixed;
