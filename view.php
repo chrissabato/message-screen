@@ -6,6 +6,7 @@ if ($screen === '' || !preg_match('/^[a-z0-9][a-z0-9_-]{0,63}$/', $screen)) {
     $screen = 'main';
 }
 $screenJson  = json_encode($screen);
+$clean       = isset($_GET['clean']);
 $titleSuffix = $screen === 'main' ? '' : ' — ' . $screen;
 ?>
 <!doctype html>
@@ -99,6 +100,10 @@ $titleSuffix = $screen === 'main' ? '' : ' — ' . $screen;
     }
     body.controls .controls-group { opacity: 1; }
 
+    /* ?clean: with no message, show nothing at all. */
+    body.clean:not(.has-msg) .idle,
+    body.clean:not(.has-msg) .controls-group { visibility: hidden; }
+
     #screenTag {
         font-family: "Archivo", "Helvetica Neue", Arial, sans-serif;
         font-size: 12px;
@@ -142,7 +147,7 @@ $titleSuffix = $screen === 'main' ? '' : ' — ' . $screen;
     }
 </style>
 </head>
-<body>
+<body<?php echo $clean ? ' class="clean"' : ''; ?>>
     <div id="stage">
         <p id="msg" class="msg" hidden></p>
         <div id="idle" class="idle">Waiting for a message</div>
