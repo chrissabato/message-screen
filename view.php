@@ -32,8 +32,13 @@ $titleSuffix = $screen === 'main' ? '' : ' — ' . $screen;
         height: 100%;
         background: transparent;
     }
-    body { transition: background-color 140ms ease; }
-    body.has-msg { background: rgba(11, 13, 16, 0.75); }
+    body {
+        background: var(--bg);
+        transition: background-color 140ms ease;
+    }
+    /* ?clean: see-through when idle, 75% dark behind a message. */
+    body.clean { background: transparent; }
+    body.clean.has-msg { background: rgba(11, 13, 16, 0.75); }
     body::after {
         content: "";
         position: fixed;
