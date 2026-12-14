@@ -2,3 +2,8 @@
 data/screens/*.json
 data/screens/*.json.tmp
 data/screens/.*.lock
+
+# Server-specific config — kept out of the repo.
+.htaccess
+# ...except the one that blocks web access to data/.
+!data/.htaccess
